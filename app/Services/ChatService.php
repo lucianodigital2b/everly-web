@@ -169,7 +169,7 @@ class ChatService
         $guests = $this->arr($context, 'guests');
         if (is_numeric($guests['total'] ?? null) && (int) $guests['total'] > 0) {
             $rsvp = [];
-            foreach (['attending', 'waiting', 'declined'] as $status) {
+            foreach (['attending', 'waiting'] as $status) {
                 if (is_numeric($guests[$status] ?? null)) {
                     $rsvp[] = (int) $guests[$status].' '.$status;
                 }
@@ -297,7 +297,7 @@ class ChatService
 
         What Everly can do (point them to it instead of suggesting other tools):
         - Plan tab: countdown, a checklist split by phase (12+ months, 7 months, 4 months, 2 months, 1 month, 2 weeks, the day, after), the next task, notes on each task and custom tasks.
-        - Guests: groups, RSVP (waiting, attending, declined), plus-ones, menu choice, import from contacts, PDF export. Premium.
+        - Guests: groups, RSVP (waiting, attending), plus-ones, menu choice, import from contacts, PDF export. Premium.
         - Budget: a total, categories, expenses with estimated and paid amounts and due dates. Premium.
         - Timeline of the wedding day. Premium.
         - Album: guests scan a QR code and shoot into one shared album, revealed together.

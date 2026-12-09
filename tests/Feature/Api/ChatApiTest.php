@@ -74,7 +74,7 @@ class ChatApiTest extends TestCase
                     'couple' => ['partnerA' => 'Sofia', 'partnerB' => 'Daniel'],
                     'wedding' => ['date' => '2027-06-12', 'daysLeft' => 203, 'phase' => '7 months before'],
                     'checklist' => ['done' => 23, 'total' => 78, 'overdue' => 3, 'next' => 'Book the photographer'],
-                    'guests' => ['total' => 86, 'attending' => 40, 'waiting' => 38, 'declined' => 8],
+                    'guests' => ['total' => 86, 'attending' => 40, 'waiting' => 46],
                     'budget' => ['currency' => 'BRL', 'total' => 60000, 'paid' => 18000],
                     'premium' => false,
                 ],
@@ -88,7 +88,7 @@ class ChatApiTest extends TestCase
         $this->assertStringContainsString('Couple: Sofia & Daniel.', $system['content']);
         $this->assertStringContainsString('203 days left, current phase: 7 months before', $system['content']);
         $this->assertStringContainsString('23 of 78 done, 3 overdue', $system['content']);
-        $this->assertStringContainsString('list of 86 (40 attending, 38 waiting, 8 declined)', $system['content']);
+        $this->assertStringContainsString('list of 86 (40 attending, 46 waiting)', $system['content']);
         $this->assertStringContainsString('total 60,000 BRL', $system['content']);
         $this->assertStringContainsString('Premium: no.', $system['content']);
     }

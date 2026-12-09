@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\CheckoutController;
 use App\Http\Controllers\Api\EventController;
 use App\Http\Controllers\Api\GuestPackController;
 use App\Http\Controllers\Api\GuestUploadController;
+use App\Http\Controllers\Api\InvitationController;
 use App\Http\Controllers\Api\PlanController;
 use App\Http\Controllers\Api\ReferralController;
 use App\Http\Controllers\Api\RevenueCatWebhookController;
@@ -66,4 +67,8 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('referrals/redeem', [ReferralController::class, 'redeem']);
 
     Route::post('chat', [ChatController::class, 'send'])->middleware('throttle:chat');
+
+    // The couple's animated invitation page (/c/{token}); the app sends the
+    // on-device planner data and gets the link back for the RSVP message.
+    Route::put('invitation', [InvitationController::class, 'upsert']);
 });
