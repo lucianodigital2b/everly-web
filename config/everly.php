@@ -89,7 +89,7 @@ return [
     ],
 
     'analytics' => [
-        'posthog_key' => env('POSTHOG_KEY', 'phc_JqPDRS6CSbUKx1UCw2ov870xYvU6R4ySMJGfWVDm3zt'),
+        'posthog_key' => env('POSTHOG_KEY', 'phc_m5gezV6FPN7YKHKqGjLd6MG5GCjdBxNjFH4eShwQFS5z'),
         'posthog_host' => env('POSTHOG_HOST', 'https://us.i.posthog.com'),
     ],
 
