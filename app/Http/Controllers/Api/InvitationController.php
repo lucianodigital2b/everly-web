@@ -19,7 +19,7 @@ class InvitationController extends Controller
             'color_hex' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'footer' => ['nullable', 'string', 'max:60'],
             'locale' => ['nullable', 'in:en,pt'],
-            'theme' => ['nullable', 'in:rose,burgundy,ivory'],
+            'theme' => ['nullable', 'in:rose,burgundy,ivory,ruby'],
             'details' => ['nullable', 'array'],
             'details.schedule' => ['sometimes', 'array', 'max:8'],
             'details.schedule.*.time' => ['sometimes', 'string', 'max:10'],

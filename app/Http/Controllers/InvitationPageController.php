@@ -45,8 +45,12 @@ class InvitationPageController extends Controller
         }
 
         $details = $this->normalizeDetails($invitation->details ?? []);
+        $strings = $this->stringsFor($locale);
+        if ($theme === 'ruby') {
+            $strings += $this->rubyStringsFor($locale);
+        }
 
-        return view('invitation', [
+        return view($theme === 'ruby' ? 'invitation-ruby' : 'invitation', [
             'partnerA' => $invitation->partner_a,
             'partnerB' => $invitation->partner_b,
             'dateLine' => $dateLine,
@@ -54,7 +58,9 @@ class InvitationPageController extends Controller
             'countdownIso' => $countdownIso,
             'footer' => $invitation->footer,
             'locale' => $locale,
-            'strings' => $this->stringsFor($locale),
+            'strings' => $strings,
+            'weddingIso' => $invitation->wedding_date?->toDateString(),
+            'dateEstimated' => (bool) $invitation->date_estimated,
             'storeUrl' => route('store-link', [
                 'utm_source' => 'invite',
                 'utm_medium' => 'web',
@@ -81,7 +87,7 @@ class InvitationPageController extends Controller
 
     private function resolveTheme(Invitation $invitation, mixed $queryTheme): string
     {
-        $validThemes = ['rose', 'burgundy', 'ivory'];
+        $validThemes = ['rose', 'burgundy', 'ivory', 'ruby'];
 
         if ($invitation->theme && in_array($invitation->theme, $validThemes, true)) {
             return $invitation->theme;
@@ -143,6 +149,7 @@ class InvitationPageController extends Controller
     {
         return match ($theme) {
             'burgundy' => ['ink' => '#6E1F2C', 'accent' => '#B08A4A'],
+            'ruby' => ['ink' => '#3A1D22', 'accent' => '#E9C98B'],
             'ivory' => ['ink' => '#7A6440', 'accent' => '#B39256'],
             default => ['ink' => '#7A4A3A', 'accent' => '#8E2F3F'],
         };
@@ -185,6 +192,39 @@ class InvitationPageController extends Controller
             'dressCode' => isset($details['dress_code']) && is_string($details['dress_code']) ? $details['dress_code'] : null,
             'gifts' => isset($details['gifts']) && is_string($details['gifts']) ? $details['gifts'] : null,
             'rsvpUrl' => isset($details['rsvp_url']) && is_string($details['rsvp_url']) ? $details['rsvp_url'] : null,
+        ];
+    }
+
+    /**
+     * @return array{
+     *     tapCurtain: string, letterTitle: string, letterBody: string, letterSign: string,
+     *     saveTheDate: string, turnPages: string, weekdays: list<string>, months: list<string>
+     * }
+     */
+    private function rubyStringsFor(string $locale): array
+    {
+        if ($locale === 'pt') {
+            return [
+                'tapCurtain' => 'Toque para abrir a cortina',
+                'letterTitle' => 'Queridos familiares e amigos',
+                'letterBody' => 'Esperamos muito por este dia e queremos vivê-lo ao lado das pessoas que mais amamos. Venham celebrar com a gente: com amor, risadas e muita dança até a última música.',
+                'letterSign' => 'Com carinho,',
+                'saveTheDate' => 'Save the date',
+                'turnPages' => 'Vire as páginas até o nosso dia',
+                'weekdays' => ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'],
+                'months' => ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'],
+            ];
+        }
+
+        return [
+            'tapCurtain' => 'Tap to open the curtain',
+            'letterTitle' => 'Dear family and friends',
+            'letterBody' => 'We have waited so long for this day, and we want to live it beside the people we love most. Come celebrate with us: with love, laughter and dancing until the very last song.',
+            'letterSign' => 'With love,',
+            'saveTheDate' => 'Save the date',
+            'turnPages' => 'Turn the pages to our day',
+            'weekdays' => ['S', 'M', 'T', 'W', 'T', 'F', 'S'],
+            'months' => ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
         ];
     }
 

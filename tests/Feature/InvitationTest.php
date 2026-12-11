@@ -337,4 +337,59 @@ class InvitationTest extends TestCase
             ],
         ])->assertUnprocessable()->assertJsonValidationErrors('details.venue.maps_url');
     }
+    public function test_ruby_theme_renders_the_theatre_page_with_pt_strings(): void
+    {
+        $invitation = Invitation::create([
+            'user_id' => User::factory()->create()->id,
+            'partner_a' => 'Sofia',
+            'partner_b' => '<b>Daniel</b>',
+            'wedding_date' => '2027-08-14',
+            'date_estimated' => false,
+            'color_hex' => null,
+            'footer' => null,
+            'locale' => 'pt',
+            'theme' => 'ruby',
+        ]);
+
+        $this->get('/c/'.$invitation->token)
+            ->assertOk()
+            ->assertSee('invite/ruby/curtain.mp4', false)
+            ->assertSee('Toque para abrir a cortina')
+            ->assertSee('Queridos familiares e amigos')
+            ->assertSee('2027-08-14', false)
+            ->assertDontSee('<b>Daniel</b>', false)
+            ->assertDontSee('env_rose.webp', false);
+    }
+
+    public function test_query_param_theme_ruby_preview_works(): void
+    {
+        $invitation = Invitation::create([
+            'user_id' => User::factory()->create()->id,
+            'partner_a' => 'Sofia',
+            'partner_b' => 'Daniel',
+            'wedding_date' => null,
+            'date_estimated' => false,
+            'color_hex' => null,
+            'footer' => null,
+            'locale' => 'en',
+        ]);
+
+        $this->get('/c/'.$invitation->token.'?theme=ruby')
+            ->assertOk()
+            ->assertSee('Tap to open the curtain')
+            ->assertSee('Dear family and friends');
+    }
+
+    public function test_api_accepts_ruby_theme(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user, 'sanctum')->putJson('/api/invitation', [
+            'partner_a' => 'Sofia',
+            'partner_b' => 'Daniel',
+            'theme' => 'ruby',
+        ])->assertOk();
+
+        $this->assertSame('ruby', Invitation::where('user_id', $user->id)->value('theme'));
+    }
 }
