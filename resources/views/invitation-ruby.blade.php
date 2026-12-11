@@ -34,14 +34,14 @@
 <meta property="og:title" content="{{ $partnerA }} &amp; {{ $partnerB }} · {{ $strings['youreInvited'] }}">
 <meta property="og:description" content="{{ $strings['youreInvited'] }}@if($dateLine) — {{ $dateLine }}@endif">
 <meta property="og:url" content="{{ url()->current() }}">
-<meta property="og:image" content="{{ asset('invite/ruby/stage_closed.webp') }}">
+<meta property="og:image" content="{{ asset('invite/ruby/backdrop.webp') }}">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=Pinyon+Script&display=swap" rel="stylesheet">
 
-<link rel="preload" as="image" href="{{ asset('invite/ruby/stage_closed.webp') }}">
-<link rel="preload" as="image" href="{{ asset('invite/ruby/stage_open.webp') }}">
+<link rel="modulepreload" href="{{ asset('invite/ruby/three.module.min.js') }}">
+<link rel="preload" as="image" href="{{ asset('invite/ruby/backdrop.webp') }}">
 <link rel="preload" as="image" href="{{ asset('invite/ruby/pocket.webp') }}">
 <link rel="preload" as="image" href="{{ asset('invite/ruby/flap.webp') }}">
 
@@ -89,36 +89,35 @@
         cursor: pointer;
         user-select: none;
     }
-    .curtain-video,
-    .curtain-fallback {
+    .stage-bg {
         position: absolute;
         inset: 0;
         width: 100%;
         height: 100%;
         object-fit: cover;
-        z-index: 1;
-    }
-    .curtain-fallback {
-        display: none;
         z-index: 0;
     }
-    .curtain-section.fallback-mode .curtain-video { display: none; }
-    .curtain-section.fallback-mode .curtain-fallback { display: block; z-index: 1; }
-    .curtain-video.ken-burns {
-        transition: transform 14s ease-out;
-        transform: scale(1.06);
+    .curtain-placeholder {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        background:
+            radial-gradient(ellipse at 50% 55%, transparent 25%, rgba(0,0,0,.6) 100%),
+            repeating-linear-gradient(90deg, #3a0208 0, #7a0a16 3.2%, #a3121f 5%, #6b0812 7%, #3a0208 9.5%);
+        transition: opacity .5s ease;
     }
-    .curtain-video.hidden { display: none; }
-
-    #sparkleCanvas {
+    .curtain-canvas {
         position: absolute;
         inset: 0;
         width: 100%;
         height: 100%;
         z-index: 2;
-        pointer-events: none;
-        opacity: .8;
+        display: block;
     }
+    .curtain-section.gl-ready .curtain-placeholder { opacity: 0; pointer-events: none; }
+    .curtain-section.no-curtain .curtain-placeholder,
+    .curtain-section.no-curtain .curtain-canvas,
+    .curtain-section.no-curtain .curtain-tap { display: none; }
 
     .curtain-top-gradient {
         position: absolute;
@@ -897,8 +896,7 @@
 
     /* ── Reduced Motion ──────────────────────────────────────────────── */
     @media (prefers-reduced-motion: reduce) {
-        .curtain-video { display: none !important; }
-        .curtain-fallback { display: block !important; z-index: 1 !important; }
+        .curtain-canvas, .curtain-placeholder { display: none !important; }
         .curtain-tap, .scroll-hint-ruby { display: none !important; }
         .curtain-reveal, .curtain-names .char {
             opacity: 1 !important;
@@ -921,8 +919,8 @@
         }
         body.locked { overflow: auto !important; height: auto !important; }
     }
-    .reduce-motion-mode .curtain-video { display: none !important; }
-    .reduce-motion-mode .curtain-fallback { display: block !important; z-index: 1 !important; }
+    .reduce-motion-mode .curtain-canvas,
+    .reduce-motion-mode .curtain-placeholder { display: none !important; }
     .reduce-motion-mode .curtain-tap,
     .reduce-motion-mode .scroll-hint-ruby { display: none !important; }
     .reduce-motion-mode .curtain-reveal,
@@ -963,13 +961,12 @@
 <main id="rubyStage" class="ruby-stage">
     <!-- STAGE -->
     <section id="curtainSection" class="curtain-section" aria-label="{{ $strings['header'] }}">
-        <video id="curtainVideo" class="curtain-video" muted playsinline preload="auto"
-            poster="{{ asset('invite/ruby/stage_closed.webp') }}"
-            aria-hidden="true">
-            <source src="{{ asset('invite/ruby/curtain.mp4') }}" type="video/mp4">
+        <video id="coupleVideo" class="stage-bg" muted playsinline loop preload="auto"
+            poster="{{ asset('invite/ruby/backdrop.webp') }}" aria-hidden="true">
+            <source src="{{ asset('invite/ruby/couple_loop.mp4') }}" type="video/mp4">
         </video>
-        <img id="curtainFallbackImg" class="curtain-fallback" src="{{ asset('invite/ruby/stage_open.webp') }}" alt="" aria-hidden="true">
-        <canvas id="sparkleCanvas" aria-hidden="true"></canvas>
+        <div class="curtain-placeholder" aria-hidden="true"></div>
+        <canvas id="curtainCanvas" class="curtain-canvas" aria-hidden="true"></canvas>
         <div class="curtain-top-gradient"></div>
 
         <div class="curtain-text" id="curtainText">
@@ -1134,273 +1131,6 @@ window.__RUBY_DATA__ = @json($rubyData);
     if (reduceMotion) {
         body.classList.remove('locked');
         rubyStage.classList.add('reduce-motion-mode');
-    }
-
-    // ── Stage / Curtain ───────────────────────────────────────────────
-    const curtainSection = document.getElementById('curtainSection');
-    const video = document.getElementById('curtainVideo');
-    const fallbackImg = document.getElementById('curtainFallbackImg');
-    const sparkleCanvas = document.getElementById('sparkleCanvas');
-    const curtainTap = document.getElementById('curtainTap');
-    const scrollHint = document.getElementById('scrollHint');
-    const headerEl = document.getElementById('curtainHeader');
-    const ampEl = document.getElementById('curtainAmp');
-    const requestEl = document.getElementById('curtainRequest');
-    const dateEl = document.getElementById('curtainDate');
-    const venueEl = document.getElementById('curtainVenue');
-    const namePartA = document.getElementById('namePartA');
-    const namePartB = document.getElementById('namePartB');
-
-    let videoOpened = false;
-    let fallbackMode = false;
-    let namesStarted = false;
-    let namesFinished = false;
-    let revealTimers = [];
-
-    function splitNameIntoChars(el) {
-        if (!el) return [];
-        const text = el.textContent;
-        el.textContent = '';
-        const chars = Array.from(text);
-        const spans = [];
-        chars.forEach(ch => {
-            if (/\s/.test(ch)) {
-                el.appendChild(document.createTextNode(' '));
-                return;
-            }
-            const span = document.createElement('span');
-            span.className = 'char';
-            span.textContent = ch;
-            el.appendChild(span);
-            spans.push(span);
-        });
-        return spans;
-    }
-
-    const charsA = splitNameIntoChars(namePartA);
-    const charsB = splitNameIntoChars(namePartB);
-    const allRevealChars = [...charsA, ampEl, ...charsB];
-
-    function revealEl(el) {
-        if (el && !el.classList.contains('visible')) {
-            el.classList.add('visible');
-        }
-    }
-
-    function clearRevealTimers() {
-        revealTimers.forEach(timer => clearTimeout(timer));
-        revealTimers = [];
-    }
-
-    function resetStageText() {
-        clearRevealTimers();
-        [headerEl, requestEl, dateEl, venueEl, ampEl].forEach(revealEl => {
-            if (revealEl) revealEl.classList.remove('visible');
-        });
-        [...charsA, ...charsB].forEach(span => span.classList.remove('visible'));
-        namesStarted = false;
-        namesFinished = false;
-        videoOpened = false;
-        fallbackMode = false;
-        curtainSection.classList.remove('fallback-mode');
-        video.classList.remove('hidden');
-        fallbackImg.style.display = 'none';
-    }
-
-    function handleVideoTime(currentTime) {
-        if (!videoOpened || fallbackMode) return;
-
-        if (currentTime >= 0.9) revealEl(headerEl);
-        if (currentTime >= 1.3 && !namesStarted) {
-            namesStarted = true;
-            allRevealChars.forEach((el, i) => {
-                const timer = setTimeout(() => {
-                    if (el) el.classList.add('visible');
-                }, i * 45);
-                revealTimers.push(timer);
-            });
-        }
-        if (currentTime >= 3.2) revealEl(requestEl);
-        if (currentTime >= 3.6) revealEl(dateEl);
-        if (currentTime >= 4.0) revealEl(venueEl);
-    }
-
-    function showEndHint() {
-        scrollHint.classList.add('visible');
-        if (!fallbackMode) {
-            video.classList.add('ken-burns');
-        }
-    }
-
-    function onVideoEnded() {
-        if (!videoOpened || fallbackMode) return;
-        showEndHint();
-    }
-
-    function onVideoError() {
-        if (fallbackMode) return;
-        fallbackMode = true;
-        curtainSection.classList.add('fallback-mode');
-        video.classList.add('hidden');
-        fallbackImg.style.display = 'block';
-
-        const base = performance.now();
-        function fallbackAt(ms, fn) {
-            const timer = setTimeout(fn, ms);
-            revealTimers.push(timer);
-        }
-        fallbackAt(900, () => revealEl(headerEl));
-        fallbackAt(1300, () => {
-            if (!namesStarted) {
-                namesStarted = true;
-                allRevealChars.forEach((el, i) => {
-                    const t = setTimeout(() => {
-                        if (el) el.classList.add('visible');
-                    }, i * 45);
-                    revealTimers.push(t);
-                });
-            }
-        });
-        fallbackAt(3200, () => revealEl(requestEl));
-        fallbackAt(3600, () => revealEl(dateEl));
-        fallbackAt(4000, () => revealEl(venueEl));
-        fallbackAt(4300, showEndHint);
-    }
-
-    video.addEventListener('timeupdate', function () {
-        if (!fallbackMode) handleVideoTime(video.currentTime);
-    });
-    video.addEventListener('ended', onVideoEnded);
-    video.addEventListener('error', onVideoError, true);
-
-    function openCurtain() {
-        if (videoOpened || fallbackMode) return;
-        videoOpened = true;
-        curtainTap.classList.add('fade-out');
-        body.classList.remove('locked');
-
-        if (reduceMotion) {
-            // Reduced motion: everything visible already via CSS
-            revealEl(headerEl);
-            allRevealChars.forEach(el => { if (el) el.classList.add('visible'); });
-            revealEl(requestEl);
-            revealEl(dateEl);
-            revealEl(venueEl);
-            showEndHint();
-            return;
-        }
-
-        try {
-            const playPromise = video.play();
-            if (playPromise !== undefined) {
-                playPromise.catch(() => {
-                    onVideoError();
-                });
-            }
-        } catch (e) {
-            onVideoError();
-        }
-    }
-
-    curtainSection.addEventListener('click', openCurtain);
-    curtainTap.addEventListener('click', function (e) {
-        e.stopPropagation();
-        openCurtain();
-    });
-
-    // ── Glitter Canvas ────────────────────────────────────────────────
-    if (!reduceMotion && sparkleCanvas) {
-        const ctx = sparkleCanvas.getContext('2d');
-        let width = 0, height = 0, dpr = 1;
-        const particles = [];
-        const COUNT = 70;
-
-        function resizeSparkle() {
-            dpr = window.devicePixelRatio || 1;
-            width = curtainSection.offsetWidth;
-            height = curtainSection.offsetHeight;
-            sparkleCanvas.width = width * dpr;
-            sparkleCanvas.height = height * dpr;
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        }
-
-        function initParticles() {
-            particles.length = 0;
-            for (let i = 0; i < COUNT; i++) {
-                particles.push({
-                    x: Math.random() * width,
-                    y: Math.random() * height,
-                    radius: 0.4 + Math.random() * 1.2,
-                    baseAlpha: 0.25 + Math.random() * 0.7,
-                    phase: Math.random() * Math.PI * 2,
-                    speed: 0.015 + Math.random() * 0.06,
-                    warm: Math.random() > 0.5
-                });
-            }
-        }
-
-        function drawSparkle(now) {
-            ctx.clearRect(0, 0, width, height);
-            const t = now * 0.002;
-            particles.forEach(p => {
-                p.y += p.speed;
-                if (p.y > height + 2) {
-                    p.y = -2;
-                    p.x = Math.random() * width;
-                }
-                const twinkle = 0.4 + 0.6 * (Math.sin(t + p.phase) * 0.5 + 0.5);
-                const alpha = Math.max(0, Math.min(1, p.baseAlpha * twinkle));
-                ctx.beginPath();
-                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-                if (p.warm) {
-                    ctx.fillStyle = `rgba(255, 235, 195, ${alpha})`;
-                } else {
-                    ctx.fillStyle = `rgba(255, 210, 150, ${alpha})`;
-                }
-                ctx.fill();
-            });
-        }
-
-        let rafId = null;
-        let visibleSparkle = true;
-
-        function sparkleLoop(now) {
-            if (!visibleSparkle) return;
-            drawSparkle(now);
-            rafId = requestAnimationFrame(sparkleLoop);
-        }
-
-        function setSparkleVisible(vis) {
-            visibleSparkle = vis;
-            if (vis && !rafId) {
-                rafId = requestAnimationFrame(sparkleLoop);
-            } else if (!vis && rafId) {
-                cancelAnimationFrame(rafId);
-                rafId = null;
-            }
-        }
-
-        if ('IntersectionObserver' in window) {
-            const io = new IntersectionObserver(entries => {
-                entries.forEach(entry => {
-                    setSparkleVisible(entry.isIntersecting);
-                });
-            }, { threshold: 0.05 });
-            io.observe(curtainSection);
-        } else {
-            setSparkleVisible(true);
-        }
-
-        resizeSparkle();
-        initParticles();
-        window.addEventListener('resize', () => {
-            resizeSparkle();
-            initParticles();
-        });
-
-        if (visibleSparkle && !rafId) {
-            rafId = requestAnimationFrame(sparkleLoop);
-        }
     }
 
     // ── Letter Envelope ───────────────────────────────────────────────
@@ -1738,33 +1468,12 @@ window.__RUBY_DATA__ = @json($rubyData);
     const replayBtn = document.getElementById('replayBtn');
     if (replayBtn) {
         replayBtn.addEventListener('click', function () {
-            // Scroll top
             window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
-
-            // Reset stage
-            resetStageText();
-            curtainTap.classList.remove('fade-out');
-            scrollHint.classList.remove('visible');
-            if (video) {
-                video.pause();
-                try { video.currentTime = 0; } catch (e) {}
-                video.classList.remove('ken-burns');
-                video.classList.remove('hidden');
-            }
-            if (fallbackImg) {
-                fallbackImg.style.display = 'none';
-            }
-            curtainSection.classList.remove('fallback-mode');
-            body.classList.add('locked');
-
-            // If reduced motion, keep stage open immediately
-            if (reduceMotion) {
-                curtainSection.classList.add('reduce-motion-mode');
-                body.classList.remove('locked');
-            }
+            if (window.__rubyStage) window.__rubyStage.reset();
         });
     }
 })();
 </script>
+@include('partials.ruby-curtain')
 </body>
 </html>

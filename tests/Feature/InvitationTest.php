@@ -353,7 +353,8 @@ class InvitationTest extends TestCase
 
         $this->get('/c/'.$invitation->token)
             ->assertOk()
-            ->assertSee('invite/ruby/curtain.mp4', false)
+            ->assertSee('invite/ruby/couple_loop.mp4', false)
+            ->assertSee('invite/ruby/three.module.min.js', false)
             ->assertSee('Toque para abrir a cortina')
             ->assertSee('Queridos familiares e amigos')
             ->assertSee('2027-08-14', false)
