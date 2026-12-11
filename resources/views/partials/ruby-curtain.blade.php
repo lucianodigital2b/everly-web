@@ -97,41 +97,64 @@ const COMMON = /* glsl */`
         return x < 0.5 ? 4.0 * x * x * x : 1.0 - pow(-2.0 * x + 2.0, 3.0) / 2.0;
     }
 
+    // How open this row is: the top leads, the hem follows.
+    float rowOpen(float v) {
+        return easeInOut(uOpen * 1.25 - (1.0 - v) * 0.25);
+    }
+
     // s: 0 at the outer edge (screen side) .. 1 at the inner edge (centre).
-    // v: 0 bottom .. 1 top. Returns the point; nrm/fold describe the folds.
-    vec3 curtain(float s, float v, out vec3 nrm, out float fold) {
-        // The top leads and the hem follows, like a drawn stage curtain.
-        float o = easeInOut(uOpen * 1.25 - (1.0 - v) * 0.25);
-        // Closed, each panel crosses the centre a little so no light leaks.
-        float w = mix(uHalfW + 0.08, uHalfW * 0.42, o);
-        // Opened, the hem flares out a little towards the centre.
-        w += o * uHalfW * 0.10 * (1.0 - v) * (1.0 - v);
+    // v: 0 hem .. 1 top. fold: 0 in a valley .. 1 on a ridge.
+    vec3 curtainPos(float s, float v, out float fold) {
+        float o = rowOpen(v);
+        // Closed, each panel crosses the centre a little so no light leaks;
+        // opened, the hem flares a little towards the centre.
+        float w = mix(uHalfW + 0.08, uHalfW * 0.42, o)
+                + o * uHalfW * 0.10 * (1.0 - v) * (1.0 - v);
 
-        // Idle breathing, plus the swing of the hem after it stops.
-        float sway = sin(uTime * 0.8 + v * 2.6 + uSide) * 0.004 * s
-                   + uSwing * (1.0 - v) * s * s;
-
-        // Irregular folds: the spacing wanders across the panel and the folds
-        // fan out a little towards the hem, like heavy fabric on hooks.
+        // Folds hang from evenly spaced hooks, then wander and fan out lower down.
         float n = 6.5;
-        float amp = 0.03 + 0.06 * o;
-        float warp = 0.035 * sin(s * 11.0 + uSide * 2.0) + 0.018 * sin(s * 27.0 + 1.3);
-        float dwarp = 0.035 * 11.0 * cos(s * 11.0 + uSide * 2.0) + 0.018 * 27.0 * cos(s * 27.0 + 1.3);
-        float fan = 1.0 + 0.06 * (1.0 - v);
-        float ph = (s + warp) * fan * n * 2.0 * PI;
-        float ph2 = s * n * 2.31 * 2.0 * PI + v * 1.4 + uSide * 1.3;
-        float base = 0.5 + 0.5 * sin(ph);
-        float depth = 0.8 + 0.35 * sin(s * 5.0 + uSide * 3.0);
-        float z = amp * depth * (pow(base, 1.6) + 0.18 * sin(ph2));
-        float dzds = amp * depth * (1.6 * pow(max(base, 0.001), 0.6) * 0.5 * cos(ph) * (1.0 + dwarp) * fan * n * 2.0 * PI
-                   + 0.18 * cos(ph2) * n * 2.31 * 2.0 * PI);
+        float wander = (0.35 + 0.65 * (1.0 - v)) * (0.045 * sin(s * 9.0 + uSide * 2.0 + v * 1.7)
+                                  + 0.022 * sin(s * 23.0 + 1.3 - v * 2.3)
+                                  + 0.012 * sin(s * 51.0 + uSide * 4.0));
+        float fan = 1.0 + 0.07 * (1.0 - v);
+        float ph = (s + wander) * fan * n * 2.0 * PI;
+        float ridge = 0.5 + 0.5 * sin(ph);
+        // Rounded ridges, tighter valleys.
+        float profile = pow(ridge, 1.5);
+        // Tight pleats under the header.
+        float header = smoothstep(0.9, 1.0, v);
+        float pleat = 0.5 + 0.5 * sin(s * n * 2.0 * 2.0 * PI);
+        profile = mix(profile, 0.35 * pleat, header);
 
+        float depth = 0.85 + 0.45 * sin(s * 5.0 + uSide * 3.0 + v * 0.8) * (0.6 + 0.4 * sin(s * 13.0 + 2.0));
+        float amp = (0.03 + 0.075 * o) * depth;
+        float z = amp * profile;
+
+        // A ripple runs through the fabric while it travels.
+        float moving = clamp(o * (1.0 - o) * 4.0, 0.0, 1.0);
+        z += 0.014 * moving * sin(s * 19.0 - uTime * 5.5 + v * 3.0);
+        // Faint air movement keeps the glitter alive at rest.
+        z += 0.0022 * sin(uTime * 1.3 + s * 37.0 + v * 6.0);
+        // The leading edge turns towards the audience.
+        z += 0.035 * smoothstep(0.92, 1.0, s);
         // Where the panels overlap at the centre, the right one hangs in front.
         z += step(0.0, uSide) * 0.03 * smoothstep(0.75, 1.0, s);
+
+        float sway = sin(uTime * 0.8 + v * 2.6 + uSide) * 0.004 * s
+                   + uSwing * (1.0 - v) * s * s;
         float xo = s * w + sway;
-        nrm = normalize(vec3(dzds * uSide / w, 0.0, 1.0));
-        fold = base;
+        fold = mix(ridge, pleat, header);
         return vec3(uSide * (uHalfW + 0.03 - xo), (v - 0.5) * 2.06, z);
+    }
+
+    // Position plus a normal from finite differences of the surface.
+    vec3 curtain(float s, float v, out vec3 nrm, out float fold) {
+        float f1, f2;
+        vec3 p = curtainPos(s, v, fold);
+        vec3 ps = curtainPos(s + 0.0015, v, f1);
+        vec3 pv = curtainPos(s, v + 0.003, f2);
+        nrm = normalize(cross(ps - p, pv - p)) * -uSide;
+        return p;
     }
 `;
 
@@ -148,7 +171,20 @@ const PANEL_VERT = COMMON + /* glsl */`
     }
 `;
 
+const LIGHTING = /* glsl */`
+    // A followspot on the curtain: fixed on screen, the fabric moves through it.
+    float spot(vec3 p) {
+        vec2 d = (p.xy - vec2(0.0, -0.08)) / vec2(uHalfW * 1.35, 1.1);
+        return 0.1 + 1.55 * smoothstep(1.0, 0.15, length(d));
+    }
+    vec3 spotDir(vec3 p) {
+        return normalize(vec3(-p.x * 0.35, 0.55 - p.y * 0.2, 1.0));
+    }
+`;
+
 const PANEL_FRAG = /* glsl */`
+    uniform float uHalfW;
+` + LIGHTING + /* glsl */`
     uniform float uTime;
     uniform float uSide;
     varying vec3 vN;
@@ -166,48 +202,61 @@ const PANEL_FRAG = /* glsl */`
         return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x),
                    mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
     }
+    vec3 aces(vec3 x) {
+        return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+    }
 
     void main() {
+        // Normals already face the camera (the right panel is mirrored, so
+        // gl_FrontFacing would wrongly flip it).
         vec3 N = normalize(vN);
         vec3 V = vec3(0.0, 0.0, 1.0);
-        vec3 L = normalize(vec3(-0.2, 0.5, 1.0));
+        vec3 L = spotDir(vPos);
+        float NdL = max(dot(N, L), 0.0);
+        float NdV = max(dot(N, V), 0.0);
 
-        // Velvet: dark where it faces you, glowing where the folds turn away.
-        float diff = max(dot(N, L), 0.0);
-        float rim = pow(1.0 - max(dot(N, V), 0.0), 2.0);
-        vec3 base = vec3(0.52, 0.02, 0.05);
-        vec3 col = base * (0.22 + 0.9 * diff);
-        col += vec3(0.9, 0.08, 0.1) * rim * 0.8;
-        col *= mix(0.22, 1.12, pow(vFold, 0.8));
+        // Velvet (linear light): a soft, dark body and a bright sheen where the
+        // pile turns away from you; the valleys stay deep wine, never black.
+        vec3 albedo = vec3(0.34, 0.006, 0.02);
+        float nap = noise(vec2(vUv.x * 320.0, vUv.y * 12.0)) * 0.55
+                  + noise(vec2(vUv.x * 90.0, vUv.y * 4.0)) * 0.45;
+        albedo *= 0.8 + 0.4 * nap;
+        float ao = mix(0.12, 1.0, smoothstep(0.0, 0.95, vFold));
+        vec3 body = albedo * (0.18 + 0.82 * NdL) * ao;
+        float sheen = pow(1.0 - NdV, 2.4) * (0.35 + 0.65 * NdL);
+        vec3 col = body + vec3(0.5, 0.012, 0.03) * sheen * (0.55 + 0.45 * ao);
+        col += albedo * 0.05;
 
-        // Pile: fine vertical streaks.
-        float nap = noise(vec2(vUv.x * 300.0, vUv.y * 14.0)) * 0.6 + noise(vec2(vUv.x * 80.0, vUv.y * 5.0)) * 0.4;
-        col *= 0.84 + 0.3 * nap;
+        // The inner edge rolls into its own shadow.
+        col *= mix(1.0, 0.45, smoothstep(0.95, 1.0, vUv.x) * (1.0 - smoothstep(0.98, 1.0, vUv.x) * 0.5));
 
-        // Stage light: strongest in the middle, falling off at the top and the hem.
-        float light = 0.32 + 0.78 * smoothstep(1.2, 0.0, abs(vPos.y + 0.08));
+        float light = spot(vPos);
         col *= light;
 
-        // The inner edge rolls into shadow.
-        col *= mix(1.0, 0.5, smoothstep(0.94, 1.0, vUv.x));
-
-        // Fine glitter, fixed to the fabric.
-        vec2 g = vec2(vUv.x * 64.0, vUv.y * 170.0);
+        // Glitter flakes sewn into the pile: each has its own tilt and only
+        // flashes when it catches the spot, so they spark as the folds move.
+        vec2 g = vec2(vUv.x * 72.0, vUv.y * 200.0);
         vec2 cell = floor(g);
         vec2 f = fract(g);
         vec2 rp = hash2(cell + uSide * 17.0);
-        float on = step(0.68, hash(cell * 1.7 + 3.1));
-        float flake = smoothstep(0.3, 0.0, length(f - (0.2 + 0.6 * rp)));
-        vec3 fn = normalize(N + (vec3(hash2(cell + 5.3), hash(cell + 9.1)) - 0.5) * 1.5);
-        float glint = pow(max(dot(reflect(-L, fn), V), 0.0), 28.0);
-        float tw = pow(0.5 + 0.5 * sin(uTime * (1.2 + 3.5 * rp.x) + rp.y * 40.0), 6.0);
-        col += vec3(1.0, 0.86, 0.72) * flake * on * (0.12 + 0.35 * tw + 2.6 * glint) * light;
+        float on = step(0.45, hash(cell * 1.7 + 3.1));
+        float flake = smoothstep(0.28, 0.0, length(f - (0.2 + 0.6 * rp)));
+        vec3 tilt = (vec3(hash2(cell + 5.3), hash(cell + 9.1)) - 0.5) * 1.6;
+        vec3 fn = normalize(N + tilt);
+        vec3 H = normalize(L + V);
+        float glint = pow(max(dot(fn, H), 0.0), 70.0);
+        float tw = pow(0.5 + 0.5 * sin(uTime * (1.0 + 3.0 * rp.x) + rp.y * 40.0), 12.0);
+        col += vec3(1.0, 0.82, 0.62) * flake * on * (0.07 + 0.3 * tw + 5.0 * glint) * light;
 
+        col = aces(col * 0.82);
+        col = pow(col, vec3(1.0 / 2.2));
+        // Film grain.
+        col += (hash(gl_FragCoord.xy + fract(uTime) * 91.0) - 0.5) * 0.03;
         gl_FragColor = vec4(col, 1.0);
     }
 `;
 
-const STAR_VERT = COMMON + /* glsl */`
+const STAR_VERT = COMMON + LIGHTING + /* glsl */`
     attribute vec2 aUv;
     attribute vec3 aRnd;
     uniform float uPx;
@@ -216,14 +265,15 @@ const STAR_VERT = COMMON + /* glsl */`
         vec3 n; float f;
         vec3 p = curtain(aUv.x, aUv.y, n, f);
         p.z += 0.01;
-        vec3 L = normalize(vec3(-0.2, 0.5, 1.0));
-        vec3 fn = normalize(n + (aRnd - 0.5) * 1.3);
-        float glint = pow(max(dot(reflect(-L, fn), vec3(0.0, 0.0, 1.0)), 0.0), 16.0);
-        float tw = pow(0.5 + 0.5 * sin(uTime * (0.7 + 2.2 * aRnd.x) + aRnd.y * 50.0), 10.0);
-        float light = 0.35 + 0.65 * smoothstep(1.2, 0.0, abs(p.y + 0.08));
-        vA = clamp(0.12 + 1.5 * glint + 0.9 * tw, 0.0, 1.5) * mix(0.55, 1.0, f) * light;
+        vec3 L = spotDir(p);
+        vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
+        vec3 fn = normalize(n + (aRnd - 0.5) * 1.4);
+        float glint = pow(max(dot(fn, H), 0.0), 40.0);
+        float tw = pow(0.5 + 0.5 * sin(uTime * (0.6 + 1.8 * aRnd.x) + aRnd.y * 50.0), 16.0);
+        float light = min(spot(p), 1.2);
+        vA = clamp(0.1 + 1.8 * glint + 0.6 * tw, 0.0, 1.4) * mix(0.5, 1.0, f) * light;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-        gl_PointSize = uPx * (5.0 + 11.0 * aRnd.z) * (0.45 + 0.55 * min(vA, 1.0));
+        gl_PointSize = uPx * (4.0 + 12.0 * aRnd.z) * (0.4 + 0.6 * min(vA, 1.0));
     }
 `;
 
@@ -231,11 +281,11 @@ const STAR_FRAG = /* glsl */`
     varying float vA;
     void main() {
         vec2 c = gl_PointCoord - 0.5;
-        float core = exp(-dot(c, c) * 140.0);
-        float rays = exp(-abs(c.x) * 40.0) * exp(-c.y * c.y * 16.0)
-                   + exp(-abs(c.y) * 40.0) * exp(-c.x * c.x * 16.0);
-        float a = (core + rays * 0.55) * vA;
-        gl_FragColor = vec4(vec3(1.0, 0.9, 0.78) * a, a);
+        float core = exp(-dot(c, c) * 160.0);
+        float rays = exp(-abs(c.x) * 44.0) * exp(-c.y * c.y * 14.0)
+                   + exp(-abs(c.y) * 44.0) * exp(-c.x * c.x * 14.0);
+        float a = (core + rays * 0.5) * vA;
+        gl_FragColor = vec4(vec3(1.0, 0.9, 0.76) * a, a);
     }
 `;
 
@@ -257,8 +307,8 @@ async function start() {
         uSwing: { value: 0 },
         uPx: { value: 1 },
     };
-    const panelGeo = new THREE.PlaneGeometry(1, 1, 200, 48);
-    const STARS = 230;
+    const panelGeo = new THREE.PlaneGeometry(1, 1, 260, 64);
+    const STARS = 650;
 
     [-1, 1].forEach((side) => {
         const uniforms = { ...shared, uSide: { value: side } };
