@@ -365,9 +365,12 @@ async function start() {
     const OPEN_S = 4.6;
     let openedAt = null;
     const clock = new THREE.Clock();
+    // ?capture renders exact frames on demand (used to record the app's clip).
+    const capture = new URLSearchParams(location.search).has('capture');
+    let manualTime = null;
 
     function frame() {
-        const t = clock.getElapsedTime();
+        const t = manualTime ?? clock.getElapsedTime();
         shared.uTime.value = t;
         if (openedAt !== null) {
             const since = t - openedAt;
@@ -388,6 +391,7 @@ async function start() {
         requestAnimationFrame(loop);
     }
     function setRunning(on) {
+        if (capture) return;
         if (on === running) return;
         running = on;
         if (on) requestAnimationFrame(loop);
@@ -410,6 +414,29 @@ async function start() {
     }
     section.addEventListener('click', open);
     tap.addEventListener('click', (e) => { e.stopPropagation(); open(); });
+
+    if (capture) {
+        section.classList.add('capture');
+        if (bgVideo) bgVideo.pause();
+        window.__rubyCapture = {
+            async at(t, openAt) {
+                manualTime = t;
+                openedAt = t >= openAt ? openAt : null;
+                if (bgVideo && bgVideo.duration) {
+                    const target = Math.max(0, t - openAt) % bgVideo.duration;
+                    if (Math.abs(bgVideo.currentTime - target) > 0.001) {
+                        await new Promise((resolve) => {
+                            bgVideo.addEventListener('seeked', resolve, { once: true });
+                            bgVideo.currentTime = target;
+                            setTimeout(resolve, 1500);
+                        });
+                    }
+                }
+                frame();
+                await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+            },
+        };
+    }
 
     window.__rubyStage = {
         reset() {

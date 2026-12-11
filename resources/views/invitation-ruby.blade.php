@@ -115,6 +115,10 @@
         display: block;
     }
     .curtain-section.gl-ready .curtain-placeholder { opacity: 0; pointer-events: none; }
+    .curtain-section.capture .curtain-text,
+    .curtain-section.capture .curtain-tap,
+    .curtain-section.capture .scroll-hint-ruby,
+    .curtain-section.capture .curtain-top-gradient { display: none; }
     .curtain-section.no-curtain .curtain-placeholder,
     .curtain-section.no-curtain .curtain-canvas,
     .curtain-section.no-curtain .curtain-tap { display: none; }
