@@ -279,9 +279,12 @@ class ChatService
 
     private function languageLine(string $language): string
     {
-        $line = str_starts_with(strtolower($language), 'pt')
-            ? 'Always answer in Brazilian Portuguese, in a natural, friendly register (use "você").'
-            : 'Always answer in English.';
+        $language = strtolower($language);
+        $line = match (true) {
+            str_starts_with($language, 'pt') => 'Always answer in Brazilian Portuguese, in a natural, friendly register (use "você").',
+            str_starts_with($language, 'es') => 'Always answer in neutral Latin American Spanish, in a natural, friendly register (use "tú").',
+            default => 'Always answer in English.',
+        };
 
         return $line.' If the person writes in another language, answer in that language.';
     }
