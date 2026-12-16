@@ -29,8 +29,8 @@
 <p>Hosts: open the photo in your event and tap <strong>&middot;&middot;&middot;</strong>. You can remove that photo, or remove everything that guest took and block them from adding more. To report a photo to us, choose <strong>Report Photo</strong> there, or email us the event name. We review every report within 24 hours and remove content that breaks the law or is abusive.</p>
 
 <h2>Can I get a refund?</h2>
-<p>Purchases are processed by Apple, so refunds are requested at <a href="https://reportaproblem.apple.com">reportaproblem.apple.com</a>.</p>
+<p>Purchases are processed by Apple or Google Play. On iPhone, request refunds at <a href="https://reportaproblem.apple.com">reportaproblem.apple.com</a>; on Android, in Google Play under <strong>Payments &amp; subscriptions</strong> or at <a href="https://support.google.com/googleplay/workflow/9813244">Google Play refund requests</a>.</p>
 
 <h2>How do I delete my account?</h2>
-<p>In the app, go to <strong>Settings &rarr; Delete Account</strong>. This deletes your account and every event you host, including their photos. See our <a href="{{ route('privacy') }}">Privacy Policy</a> for details.</p>
+<p>In the app, go to <strong>Settings &rarr; Delete Account</strong>. This deletes your account and every event you host, including their photos. You can also <a href="{{ route('delete-account') }}">request deletion without the app</a>. See our <a href="{{ route('privacy') }}">Privacy Policy</a> for details.</p>
 @endsection

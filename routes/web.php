@@ -31,6 +31,7 @@ Route::get('c/{token}', InvitationPageController::class)
 // Public pages the App Store listing links to (privacy policy and support URL).
 Route::view('privacy', 'legal.privacy')->name('privacy');
 Route::view('support', 'legal.support')->name('support');
+Route::view('delete-account', 'legal.delete-account')->name('delete-account');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');
