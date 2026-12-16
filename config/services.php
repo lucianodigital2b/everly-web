@@ -36,8 +36,13 @@ return [
     ],
 
     // Audience (`aud`) that identity tokens from the mobile app must carry.
+    // Comma-separated, like Apple's: every OAuth client whose ID tokens we accept
+    // (the Android app's tokens carry the *web* client id of its Cloud project).
     'google' => [
-        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_id' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('GOOGLE_CLIENT_ID', ''))
+        ))),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
         'redirect' => env('GOOGLE_REDIRECT_URI'),
     ],
