@@ -27,6 +27,7 @@ class CancellationEmails
     /** One email per person in this window, however many times they cancel. */
     public const RESEND_AFTER_DAYS = 60;
 
+    /** @param  array<string, mixed>  $event */
     public function record(array $event): ?CancellationEmail
     {
         $eventId = (string) ($event['id'] ?? '');
@@ -51,7 +52,11 @@ class CancellationEmails
         ]);
     }
 
-    /** They turned auto-renew back on before the email went out. */
+    /**
+     * They turned auto-renew back on before the email went out.
+     *
+     * @param  array<string, mixed>  $event
+     */
     public function cancelPending(array $event): void
     {
         $user = $this->user($event);
@@ -111,7 +116,11 @@ class CancellationEmails
         return $sent;
     }
 
-    /** The account behind any of the ids the customer has gone by. */
+    /**
+     * The account behind any of the ids the customer has gone by.
+     *
+     * @param  array<string, mixed>  $event
+     */
     private function user(array $event): ?User
     {
         $ids = collect([$event['app_user_id'] ?? null, $event['original_app_user_id'] ?? null])
@@ -123,7 +132,11 @@ class CancellationEmails
         return $ids->isEmpty() ? null : User::whereIn('id', $ids)->first();
     }
 
-    /** Everly keeps no language per account: the store country decides. */
+    /**
+     * Everly keeps no language per account: the store country decides.
+     *
+     * @param  array<string, mixed>  $event
+     */
     private function language(User $user, array $event): string
     {
         return CancellationEmailCopy::fromCountry($event['country_code'] ?? null)
