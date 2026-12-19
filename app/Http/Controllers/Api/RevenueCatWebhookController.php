@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\CancellationEmails;
 use App\Services\GuestPackService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,7 +18,10 @@ use Illuminate\Support\Facades\Log;
  */
 class RevenueCatWebhookController extends Controller
 {
-    public function __construct(private readonly GuestPackService $guestPacks) {}
+    public function __construct(
+        private readonly GuestPackService $guestPacks,
+        private readonly CancellationEmails $cancellationEmails,
+    ) {}
 
     public function __invoke(Request $request): JsonResponse
     {
@@ -34,6 +38,16 @@ class RevenueCatWebhookController extends Controller
         // RevenueCat stops retrying. A retry (duplicate event id) returns null.
         if ($row === null) {
             return response()->json(['status' => 'duplicate']);
+        }
+
+        // Subscriptions: someone with auto-renew just turned off gets a
+        // "why did you cancel?" email (a billing problem or refund is not that).
+        $event = (array) $request->input('event', []);
+        $type = (string) ($event['type'] ?? '');
+        if ($type === 'CANCELLATION' && ($event['cancel_reason'] ?? null) === 'UNSUBSCRIBE') {
+            $this->cancellationEmails->record($event);
+        } elseif ($type === 'UNCANCELLATION') {
+            $this->cancellationEmails->cancelPending($event);
         }
 
         Log::info('guest-pack webhook processed', [
